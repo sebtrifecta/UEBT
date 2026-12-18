@@ -2,12 +2,14 @@ from pathlib import Path
 
 import json
 import subprocess
+import sys
 
-project_name = ""
-project_module = ""
-project_root = ""
-uproject_path = ""
-ue_path = ""
+project_name = None
+project_module = None
+project_root = None
+uproject_path = None
+ue_path = None
+
 template_dir_name = "ue_generator_templates"
 
 class_prefixes = {
@@ -17,25 +19,6 @@ class_prefixes = {
     "E": "Enum",
     "I": "Interface"
 }
-
-def load_config():
-    global project_name,project_root,project_module,uproject_path,ue_path
-
-    try:
-        with open("ue_build_config.json", "r") as file:
-            config = json.load(file)
-            project_name = config["Project"]["Name"]
-            project_root = config["Project"]["Root"]
-
-            project_module = config["Module"]["Name"]
-
-            if project_root == ".":
-                project_root = Path.cwd()
-
-            uproject_path = f"{project_root}/{project_name}.uproject"
-            ue_path = config["Engine"]["Path"]
-    except:
-        print("ERROR: Could not open ue_build_config.json")
 
 command_info = {
     "build_project": {
@@ -55,7 +38,46 @@ command_info = {
     }
 }
 
+def is_ready():
+    if project_name == None:
+        print("INFO: Project name wasn't specified.")
+        return False
+    
+    if ue_path == None:
+        print("INFO: UE Path wasn't specified")
+        return False
+
+    return True
+
+def load_config(wd):
+    global project_name,project_root,project_module,uproject_path,ue_path
+
+    if wd == "." or wd == None:
+        wd = Path.cwd()
+
+    try:
+        with open(f"{wd}/ue_build_config.json", "r") as file:
+            config = json.load(file)
+            project_name = config.get("Project",{}).get("Name")
+            project_root = config.get("Project",{}).get("Root")
+            project_module = config.get("Module",{}).get("Name")
+
+            if project_module == None:
+                project_module = project_name
+
+            if project_root == ".":
+                project_root = Path.cwd()
+
+            uproject_path = f"{project_root}/{project_name}.uproject"
+            ue_path = config.get("Engine").get("Path")
+            print(f"INFO: Loaded '{wd}' config")
+    except:
+        print(f"ERROR: Could not open '{wd}/ue_build_config.json'")
+
 def build_project():
+    if not is_ready():
+        return
+    
     subprocess.run([
         f"{ue_path}/Engine/Binaries/DotNET/UnrealBuildTool.exe",
         "-projectfiles",
@@ -63,6 +85,9 @@ def build_project():
     ])
 
 def compile_project():
+    if not is_ready():
+        return
+    
     subprocess.run([
         f"{ue_path}/Engine/Build/BatchFiles/Build.bat",
         f"{project_name}Editor",
@@ -89,6 +114,9 @@ def get_inferred_class_info(raw_name: str):
     }
     
 def generate_class(raw_name,type,module_name,file_output):
+    if not is_ready():
+        return
+    
     info = get_inferred_class_info(raw_name)
     class_name = info["class_name"]
 
@@ -161,8 +189,9 @@ def generate_class(raw_name,type,module_name,file_output):
     print(f"INFO: Created {class_type_name}{class_suffix} '{class_name}' in {file_output}")
 
 def main():
-    load_config()
-
+    if len(sys.argv) > 1:
+        load_config(sys.argv[1])
+    
     while True:
         try:
             command = input("> ").strip()
@@ -188,8 +217,14 @@ def main():
                 compile_project()
             elif command == "exit" or command == "quit":
                 break
-            elif command == "load_config":
-                load_config()
+            elif command.startswith("load_config"):
+                args = command.split()
+
+                if len(args) < 2:
+                    load_config(".")
+                else:
+                    path = args[1]
+                    load_config(path)
             elif command == "help":
                 print("Commands:")
                 for key in command_info:
