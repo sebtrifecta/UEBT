@@ -1,0 +1,5 @@
+#include "FILENAME.h"
+
+CLASSNAME::CLASSNAME()
+{
+}

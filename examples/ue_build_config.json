@@ -1,0 +1,12 @@
+{
+    "Project": {
+        "Name": "project_name",
+        "Root": "."
+    },
+    "Module": {
+        "Name": "project_name"
+    },
+    "Engine": {
+        "Path": "D:\\Unreal\\UE_4.27"
+    }
+}
