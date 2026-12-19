@@ -3,6 +3,9 @@
         "Name": "project_name",
         "Root": "."
     },
+    "Compile": {
+        "AutoBuildAfterCommand": true
+    },
     "Module": {
         "Name": "project_name"
     },

@@ -8,10 +8,12 @@ import re
 project_name = None
 project_module = None
 project_root = None
+
 uproject_path = None
 ue_path = None
 ue_major_version = None
 ue_bt_path = None
+project_auto_build_after_command = True
 
 template_dir_name = "ue_generator_templates"
 
@@ -33,7 +35,7 @@ command_info = {
     "load_config": {
         "desc": "Reload config file."
     },
-    "gen_clangd_json": {
+    "gen_clangd_db": {
         "desc": "Generates clangd compile_commands.json file"
     },
     "new": {
@@ -56,7 +58,7 @@ def is_ready():
     return True
 
 def load_config(wd):
-    global project_name,project_root,project_module
+    global project_name,project_root,project_module,project_auto_build_after_command
     global uproject_path,ue_path,ue_bt_path,ue_major_version
 
     if wd == "." or wd == None:
@@ -67,14 +69,15 @@ def load_config(wd):
             config = json.load(file)
             project_name = config.get("Project",{}).get("Name")
             project_root = config.get("Project",{}).get("Root")
-
             project_module = config.get("Module",{}).get("Name")
+
+            project_auto_build_after_command = config.get("Compile",{}).get("AutoBuildAfterCommand")
 
             if project_module == None:
                 project_module = project_name
             
             if project_root == ".":
-                project_root = Path.cwd()
+                project_root = wd
 
             uproject_path = f"{project_root}/{project_name}.uproject"
             ue_path = config.get("Engine").get("Path")
@@ -117,6 +120,8 @@ def build_project():
 def compile_project():
     if not is_ready():
         return
+
+    print(f"uproject = {uproject_path}")
     
     subprocess.run([
         f"{ue_path}/Engine/Build/BatchFiles/Build.bat",
@@ -217,6 +222,9 @@ def generate_class(raw_name,type,module_name,file_output):
             class_type_name = type
 
     print(f"INFO: Created {class_type_name}{class_suffix} '{class_name}' in {file_output}")
+    
+    if project_auto_build_after_command:
+        build_project()
 
 def main():
     if len(sys.argv) > 1:
@@ -259,7 +267,7 @@ def main():
                 print("Commands:")
                 for key in command_info:
                     print(f"\t{key}\t {command_info[key]["desc"]}")
-            elif command == "gen_clangd_json":
+            elif command == "gen_clangd_db":
                 generate_ue_clangd_file()
             else:
                 print(f"ERROR: Unknown command '{command}'.")

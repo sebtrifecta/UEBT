@@ -1,1 +1,8 @@
 # Unreal Engine CLI build tool
+
+## Commands
+- compile
+- build_project
+- new
+- load_config
+- gen_clangd_db
