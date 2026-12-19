@@ -3,12 +3,15 @@ from pathlib import Path
 import json
 import subprocess
 import sys
+import re
 
 project_name = None
 project_module = None
 project_root = None
 uproject_path = None
 ue_path = None
+ue_major_version = None
+ue_bt_path = None
 
 template_dir_name = "ue_generator_templates"
 
@@ -30,6 +33,9 @@ command_info = {
     "load_config": {
         "desc": "Reload config file."
     },
+    "gen_clangd_json": {
+        "desc": "Generates clangd compile_commands.json file"
+    },
     "new": {
         "desc": "Create a new class, e.g new class_name parent_class"
     },
@@ -50,7 +56,8 @@ def is_ready():
     return True
 
 def load_config(wd):
-    global project_name,project_root,project_module,uproject_path,ue_path
+    global project_name,project_root,project_module
+    global uproject_path,ue_path,ue_bt_path,ue_major_version
 
     if wd == "." or wd == None:
         wd = Path.cwd()
@@ -60,26 +67,49 @@ def load_config(wd):
             config = json.load(file)
             project_name = config.get("Project",{}).get("Name")
             project_root = config.get("Project",{}).get("Root")
+
             project_module = config.get("Module",{}).get("Name")
 
             if project_module == None:
                 project_module = project_name
-
+            
             if project_root == ".":
                 project_root = Path.cwd()
 
             uproject_path = f"{project_root}/{project_name}.uproject"
             ue_path = config.get("Engine").get("Path")
+            ue_major_version = config.get("Engine").get("MajorVersion")
+
+            if ue_major_version == None:
+                ue_major_version = re.search(r"UE_(\d+)\.", ue_path).group(1)
+
+            if ue_major_version == "5" or ue_major_version == None:
+                ue_bt_path = f"{ue_path}/Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool"
+            elif ue_major_version == "4":
+                ue_bt_path = f"{ue_path}/Engine/Binaries/DotNET/UnrealBuildTool"
+
             print(f"INFO: Loaded '{wd}' config")
     except:
         print(f"ERROR: Could not open '{wd}/ue_build_config.json'")
+
+def generate_ue_clangd_file():
+    subprocess.run([
+        ue_bt_path,
+        "-Mode=GenerateClangDatabase",
+        f"-Project={uproject_path}",
+        f"{project_name}Editor",
+        "Win64",
+        "Development",
+        f"-OutputDir={project_root}",
+        "-OutputFilename=compile_commands.json"
+    ])
 
 def build_project():
     if not is_ready():
         return
     
     subprocess.run([
-        f"{ue_path}/Engine/Binaries/DotNET/UnrealBuildTool.exe",
+        ue_bt_path,
         "-projectfiles",
         f"-project={uproject_path}"
     ])
@@ -229,6 +259,8 @@ def main():
                 print("Commands:")
                 for key in command_info:
                     print(f"\t{key}\t {command_info[key]["desc"]}")
+            elif command == "gen_clangd_json":
+                generate_ue_clangd_file()
             else:
                 print(f"ERROR: Unknown command '{command}'.")
 
